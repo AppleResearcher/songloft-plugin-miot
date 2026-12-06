@@ -58,6 +58,12 @@ for (const stored of [{}, { conversation_poll_interval: 1 }, { conversation_poll
       '../chat/types': loadSource('../src/chat/types.ts', { '../utils/ai_headers': loadSource('../src/utils/ai_headers.ts', {}) }),
       '../memory/types': loadSource('../src/memory/types.ts', {}),
       '../voicecmd/defaults': loadSource('../src/voicecmd/defaults.ts', {}),
+      '../account/security': { scrubAccountPasswords: () => false },
+      './security': {
+        restoreSecret: (value) => value,
+        restoreSecretHeaders: (value) => value,
+      },
+      '../utils/ai_headers': loadSource('../src/utils/ai_headers.ts', {}),
     });
     globalThis.songloft = { storage: { get: async () => JSON.stringify(stored) } };
     try {

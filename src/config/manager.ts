@@ -29,6 +29,7 @@ import { DEFAULT_MEMORY_MAX_RECORDS, normalizeMemoryMaxRecords } from '../memory
 import { getDefaultVoiceCommands } from '../voicecmd/defaults';
 import { scrubAccountPasswords } from '../account/security';
 import { restoreSecret, restoreSecretHeaders } from './security';
+import { validateAIHeaders } from '../utils/ai_headers';
 
 // ===== 存储键常量 =====
 const STORAGE_KEY_CONFIG = 'config';
@@ -171,7 +172,7 @@ export class ConfigManager {
         ...updates,
         ...(typeof updates.api_key === 'string' ? { api_key: restoreSecret(updates.api_key, current.api_key) } : {}),
         ...(updates.custom_headers !== undefined
-          ? { custom_headers: restoreSecretHeaders(updates.custom_headers, current.custom_headers) }
+          ? { custom_headers: restoreSecretHeaders(validateAIHeaders(updates.custom_headers), current.custom_headers) }
           : {}),
       };
       const next = validateChatConfig(safeUpdates, current);

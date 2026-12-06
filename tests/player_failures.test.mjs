@@ -3907,6 +3907,7 @@ test('only one recovery is attempted per manager in the same hourly window', asy
 
 const { registerConfigHandlers } = loadSource('../src/handlers/config.ts', {
   '../utils/ai_headers': loadSource('../src/utils/ai_headers.ts', {}),
+  '../config/security': loadDependency('../src/config/security.ts'),
   '@songloft/plugin-sdk': { jsonResponse: (value, status = 200) => ({ ...value, status }) },
   '../config/manager': {}, '../conversation/monitor': {}, '../schedule/scheduler': {},
   '../voicecmd/engine': {}, '../memory': { normalizeMemoryMaxRecords: Number },

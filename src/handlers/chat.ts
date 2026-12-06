@@ -8,7 +8,7 @@ import { chatConnection, chatScope, validateChatConfig } from '../chat/types';
 import type { ChatConfig } from '../chat/types';
 import { aiModelsUrl } from '../utils/ai_url';
 import { requestAI } from '../utils/ai_request';
-import { aiRequestHeaders } from '../utils/ai_headers';
+import { aiRequestHeaders, validateAIHeaders } from '../utils/ai_headers';
 export function chatBody(req: HTTPRequest): Record<string, unknown> {
   const raw = !req.body ? '{}' : typeof req.body === 'string' ? req.body : decodeURIComponent(Array.from(req.body).map(byte => '%' + byte.toString(16).padStart(2, '0')).join(''));
   let parsed: unknown;
@@ -59,14 +59,16 @@ export function registerChatHandlers(router: Router, config: ConfigManager, chat
     const body = chatBody(req);
     if (body.search !== undefined && typeof body.search !== 'boolean')
       throw new Error('search 必须是布尔值');
+    if (!body.config || typeof body.config !== 'object' || Array.isArray(body.config))
+      throw new Error('测试连接必须提供有效的 config 对象');
     const stored = await config.getChatConfig();
-    const submitted = (body.config || {}) as Partial<ChatConfig>;
+    const submitted = body.config as Partial<ChatConfig>;
     const safeDraft = {
       ...submitted,
       ...(typeof submitted.api_key === 'string'
         ? { api_key: restoreSecret(submitted.api_key, stored.api_key) } : {}),
       ...(submitted.custom_headers !== undefined
-        ? { custom_headers: restoreSecretHeaders(submitted.custom_headers, stored.custom_headers) } : {}),
+        ? { custom_headers: restoreSecretHeaders(validateAIHeaders(submitted.custom_headers), stored.custom_headers) } : {}),
     };
     const draft = validateChatConfig(safeDraft);
     return jsonResponse(await testChatConnection(chat.client, draft, await config.getAIConfig(), body.search === true));

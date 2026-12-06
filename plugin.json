@@ -24,10 +24,10 @@
   "publicPaths": [
     "/dlna"
   ],
-  "updateUrl": "https://raw.githubusercontent.com/songloft-org/songloft-plugin-miot/main/plugin.json",
-  "download_url": "https://github.com/songloft-org/songloft-plugin-miot/releases/download/v2026.12.6.0/miot.jsplugin.zip",
-  "entryHash": "65f433bfa02969cc6887f1ce69cbe2217550c338de80fadd7b7d8a4382348283",
-  "zipHash": "549a41ed4c442aeb6e98591637c7340b7eedb10e7964c63e3640d903bc23d6db",
-  "releaseSource": "60bc55954d5b1be7cb642c3e0f7bb424bd7b2a30",
+  "updateUrl": "",
+  "download_url": "",
+  "entryHash": "",
+  "zipHash": "",
+  "releaseSource": "",
   "staticHash": false
 }

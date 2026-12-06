@@ -25,3 +25,12 @@ test('current plugin source does not require command APIs', () => {
   };
   inspect(base);
 });
+
+
+test('GT source manifest does not auto-update from unreviewed upstream or claim stale upstream hashes', () => {
+  assert.equal(manifest.updateUrl, '', 'automatic external update URL must be disabled');
+  assert.equal(manifest.download_url, '', 'automatic upstream release download must be disabled');
+  assert.equal(manifest.entryHash, '', 'source must not claim old upstream compiled entry hash');
+  assert.equal(manifest.zipHash, '', 'source must not claim old upstream zip hash');
+  assert.equal(manifest.releaseSource, '', 'source must not claim old upstream commit');
+});
