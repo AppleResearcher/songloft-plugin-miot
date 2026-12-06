@@ -42,7 +42,7 @@ export function registerAccountHandlers(
         return jsonResponse({ success: false, error: 'account is required' });
       }
       const acc = await accountManager.createAccount(account, auth_type || 'password');
-      return jsonResponse({ success: true, data: acc });
+      return jsonResponse({ success: true, data: publicAccount(acc) });
     } catch (e: any) {
       return jsonResponse({ success: false, error: e.message || String(e) });
     }

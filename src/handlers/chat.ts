@@ -3,6 +3,7 @@ import type { Router, HTTPRequest, HTTPResponse } from '@songloft/plugin-sdk';
 import type { ConfigManager } from '../config/manager';
 import type { AIChatService } from '../chat/service';
 import { testChatConnection } from '../chat/connection_test';
+import { maskConfigCredentials, restoreSecret, restoreSecretHeaders } from '../config/security';
 import { chatConnection, chatScope, validateChatConfig } from '../chat/types';
 import type { ChatConfig } from '../chat/types';
 import { aiModelsUrl } from '../utils/ai_url';
@@ -46,19 +47,28 @@ export function registerChatHandlers(router: Router, config: ConfigManager, chat
   };
   const target = (req: HTTPRequest, body?: Record<string, unknown>) => validateChatTarget(config, body || parseQuery(req.query));
   router.get('/chat/capabilities', wrap(async () => jsonResponse({ streaming: typeof songloft.net?.httpStream === 'function' })));
-  router.get('/chat/config', wrap(async () => jsonResponse(await config.getChatConfig())));
+  router.get('/chat/config', wrap(async () => jsonResponse(maskConfigCredentials(await config.getChatConfig()))));
   router.put('/chat/config', wrap(async (req) => {
     const next = await config.saveChatConfig(chatBody(req) as Partial<ChatConfig>);
     await chat.cancelAll();
     chat.configurationChanged();
     onConfigChanged?.(next);
-    return jsonResponse(next);
+    return jsonResponse(maskConfigCredentials(next));
   }));
   router.post('/chat/test-connection', wrap(async (req) => {
     const body = chatBody(req);
     if (body.search !== undefined && typeof body.search !== 'boolean')
       throw new Error('search 必须是布尔值');
-    const draft = validateChatConfig(body.config as Partial<ChatConfig>);
+    const stored = await config.getChatConfig();
+    const submitted = (body.config || {}) as Partial<ChatConfig>;
+    const safeDraft = {
+      ...submitted,
+      ...(typeof submitted.api_key === 'string'
+        ? { api_key: restoreSecret(submitted.api_key, stored.api_key) } : {}),
+      ...(submitted.custom_headers !== undefined
+        ? { custom_headers: restoreSecretHeaders(submitted.custom_headers, stored.custom_headers) } : {}),
+    };
+    const draft = validateChatConfig(safeDraft);
     return jsonResponse(await testChatConnection(chat.client, draft, await config.getAIConfig(), body.search === true));
   }));
   router.get('/chat/models', wrap(async () => {

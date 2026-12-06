@@ -14,6 +14,7 @@ import { setDebugLog } from '../utils/debug';
 import type { SearchPriority } from '../types';
 import { DEFAULT_MUSIC_API_MODELS } from '../mina/constants';
 import { validateAIHeaders } from '../utils/ai_headers';
+import { maskSecret, maskConfigCredentials, restoreSecret, restoreSecretHeaders } from '../config/security';
 
 import { normalizeSongMatchThreshold } from '../indexing/song_match';
 
@@ -113,8 +114,8 @@ export function registerConfigHandlers(
           song_transition_offset: config.song_transition_offset ?? 0,
           external_search_enabled: !!config.external_search_enabled,
           external_search_url: config.external_search_url || '',
-          external_search_token: config.external_search_token || '',
-          external_search_sources: config.external_search_sources || [],
+          external_search_token: maskSecret(config.external_search_token),
+          external_search_sources: (config.external_search_sources || []).map(source => ({ ...source, token: maskSecret(source.token) })),
           external_search_playlist_id: config.external_search_playlist_id ?? '',
           external_search_timeout: config.external_search_timeout ?? 6,
           external_search_no_import: !!config.external_search_no_import,
@@ -142,7 +143,7 @@ export function registerConfigHandlers(
           max_song_index: config.max_song_index ?? 10000,
           server_host_status: getServerHostStatus(config.server_host),
           suggested_addresses: suggestedAddresses,
-          ai_config: aiConfig,
+          ai_config: maskConfigCredentials(aiConfig),
           default_cover_id: config.default_cover_id,
           touchscreen_lyrics_enabled: !!config.touchscreen_lyrics_enabled,
         },
@@ -260,10 +261,10 @@ export function registerConfigHandlers(
 
       // 更新 external_search_token
       if (body.external_search_token !== undefined) {
-        config.external_search_token =
-          typeof body.external_search_token === 'string'
-            ? body.external_search_token.trim()
-            : '';
+        const submitted = typeof body.external_search_token === 'string'
+          ? body.external_search_token.trim()
+          : '';
+        config.external_search_token = restoreSecret(submitted, config.external_search_token);
       }
 
       // 更新 external_search_sources（源列表，数组顺序即优先级）
@@ -282,7 +283,10 @@ export function registerConfigHandlers(
                     : `src_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
                 name: typeof s.name === 'string' ? s.name.trim() : '',
                 url: s.url.trim(),
-                token: typeof s.token === 'string' ? s.token.trim() : '',
+                token: restoreSecret(
+                  typeof s.token === 'string' ? s.token.trim() : '',
+                  config.external_search_sources?.find(previous => previous.id === s.id)?.token,
+                ),
                 enabled: s.enabled !== false,
               }))
           : [];
@@ -437,7 +441,7 @@ export function registerConfigHandlers(
         const aiConfig = await configManager.getAIConfig();
         const newAI = body.ai_config as Record<string, unknown>;
         if (newAI.custom_headers !== undefined) {
-          aiConfig.custom_headers = validateAIHeaders(newAI.custom_headers);
+          aiConfig.custom_headers = restoreSecretHeaders(validateAIHeaders(newAI.custom_headers), aiConfig.custom_headers);
         }
         if (typeof newAI.enabled === 'boolean') {
           aiConfig.enabled = newAI.enabled;
@@ -446,7 +450,7 @@ export function registerConfigHandlers(
           aiConfig.api_url = newAI.api_url;
         }
         if (typeof newAI.api_key === 'string') {
-          aiConfig.api_key = newAI.api_key;
+          aiConfig.api_key = restoreSecret(newAI.api_key, aiConfig.api_key);
         }
         if (typeof newAI.model === 'string') {
           aiConfig.model = newAI.model;

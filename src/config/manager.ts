@@ -28,6 +28,7 @@ import type { ChatConfig } from '../chat/types';
 import { DEFAULT_MEMORY_MAX_RECORDS, normalizeMemoryMaxRecords } from '../memory/types';
 import { getDefaultVoiceCommands } from '../voicecmd/defaults';
 import { scrubAccountPasswords } from '../account/security';
+import { restoreSecret, restoreSecretHeaders } from './security';
 
 // ===== 存储键常量 =====
 const STORAGE_KEY_CONFIG = 'config';
@@ -166,7 +167,14 @@ export class ConfigManager {
     const pending = this.chatConfigWrite.catch(() => { }).then(async () => {
       const raw = await songloft.storage.get('chat_config:v1');
       const current = raw ? readChatConfig(JSON.parse(raw as string)) : DEFAULT_CHAT_CONFIG;
-      const next = validateChatConfig(updates, current);
+      const safeUpdates = {
+        ...updates,
+        ...(typeof updates.api_key === 'string' ? { api_key: restoreSecret(updates.api_key, current.api_key) } : {}),
+        ...(updates.custom_headers !== undefined
+          ? { custom_headers: restoreSecretHeaders(updates.custom_headers, current.custom_headers) }
+          : {}),
+      };
+      const next = validateChatConfig(safeUpdates, current);
       await songloft.storage.set('chat_config:v1', JSON.stringify(next));
       return next;
     });
