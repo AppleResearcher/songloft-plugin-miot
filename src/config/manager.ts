@@ -27,6 +27,7 @@ import type { ChatConfig } from '../chat/types';
 
 import { DEFAULT_MEMORY_MAX_RECORDS, normalizeMemoryMaxRecords } from '../memory/types';
 import { getDefaultVoiceCommands } from '../voicecmd/defaults';
+import { scrubAccountPasswords } from '../account/security';
 
 // ===== 存储键常量 =====
 const STORAGE_KEY_CONFIG = 'config';
@@ -280,13 +281,20 @@ export class ConfigManager {
   /** 获取所有账号配置 */
   async getAccounts(): Promise<AccountConfig[]> {
     if (this.accountsCache === null) {
-      this.accountsCache = this.load<AccountConfig[]>(STORAGE_KEY_ACCOUNTS, []);
+      this.accountsCache = this.load<AccountConfig[]>(STORAGE_KEY_ACCOUNTS, []).then(async accounts => {
+        // 兼容旧安装：首次读取即清除遗留明文密码，并覆盖旧配置。
+        if (scrubAccountPasswords(accounts)) {
+          await this.save(STORAGE_KEY_ACCOUNTS, accounts);
+        }
+        return accounts;
+      });
     }
     return this.accountsCache;
   }
 
   /** 保存所有账号配置 */
   async saveAccounts(accounts: AccountConfig[]): Promise<void> {
+    scrubAccountPasswords(accounts);
     await this.save(STORAGE_KEY_ACCOUNTS, accounts);
     this.accountsCache = Promise.resolve(accounts);
   }

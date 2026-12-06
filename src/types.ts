@@ -8,7 +8,7 @@ export interface AccountConfig {
   account: string;           // 平台账号（用户名/邮箱/手机）
   auth_type: string;         // "password" | "token" | "qrcode"
   login_method: string;      // "password" | "qrcode" | "token"
-  password: string;          // 加密后密码
+  password: string;          // 历史兼容字段；读取时清除，不再持久化
   pass_token: string;        // passToken
   user_id: string;           // 平台用户ID
   services: Record<string, ServiceTokenInfo>;

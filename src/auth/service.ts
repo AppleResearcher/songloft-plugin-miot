@@ -99,10 +99,10 @@ export class AuthService {
       // 创建 MinaHTTPClient 并保存
       await this.setupMinaClient(accountId, result.tokenInfo);
 
-      // 保存密码、登录方式和 passToken（passToken 用于后续 serviceToken 续期）
+      // 仅用密码完成当次认证，不持久化明文密码；续期依赖 passToken。
       const passToken = auth.getCookieJar().getValue('passToken');
       const updates: Record<string, any> = {
-        password,
+        password: '',
         login_method: 'password',
       };
       if (passToken) {
