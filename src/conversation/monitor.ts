@@ -454,15 +454,10 @@ export class ConversationMonitor {
     // 从请求完成计间隔，慢请求结束后也不会立刻再发下一次。
     dm.nextPollAt = Date.now() + this.pollInterval;
 
-    // 打印返回的消息数量和内容摘要（稳态无消息时不打，避免每 tick 构造字符串+刷屏）
-    // localNowMs 一并打出，便于目测本地时钟与服务端时间戳的偏移
+    // 音箱对话可能包含私人内容：即使 debug 也只记录数量/时间，不打印问答原文。
     const msgCount = askMessages.length;
     if (isDebugLog() && msgCount > 0) {
-      const summary = askMessages.map(m => {
-        const q = m.response?.answer?.[0]?.question ?? '?';
-        return `[ts=${m.timestamp_ms} q="${q.substring(0, 50)}"]`;
-      }).join(', ');
-      songloft.log.info(`[ConversationMonitor] pollDevice device=${dm.deviceId} localNowMs=${Date.now()} returned ${msgCount} messages: ${summary}`);
+      songloft.log.info(`[ConversationMonitor] pollDevice device=${dm.deviceId} localNowMs=${Date.now()} messages=${msgCount}`);
     }
 
     // 首轮：只用服务端返回值建立去重基线，不当作新消息（不触发回调 / Webhook / 缓冲）
@@ -510,15 +505,15 @@ export class ConversationMonitor {
     // 更新最后时间戳
     dm.lastTimestampMs = maxTimestamp;
 
-    // 追加到全局消息缓冲区
+    // 仅在内存缓冲与授权回调中保留原文；运行日志不输出用户语音和回答。
     for (const msg of newMessages) {
-      const q = msg.message?.response?.answer?.[0]?.question ?? '?';
-      const a = msg.message?.response?.answer?.[0]?.content ?? '?';
-      songloft.log.info(`[ConversationMonitor] addMessage ts=${msg.message.timestamp_ms} q="${q.substring(0, 80)}" a="${a.substring(0, 80)}"`);
+      if (isDebugLog()) {
+        songloft.log.info(`[ConversationMonitor] acceptedMessage ts=${msg.message.timestamp_ms}`);
+      }
       this.addMessage(msg);
     }
 
-    songloft.log.info(`[ConversationMonitor] New messages account=${dm.accountId} device=${dm.deviceId} count=${newMessages.length}`);
+    songloft.log.info(`[ConversationMonitor] New messages count=${newMessages.length}`);
 
     // 触发所有内部回调
     await this.notifyCallbacks(newMessages, () => this.isCurrent(generation, dm));
@@ -635,9 +630,9 @@ export class ConversationMonitor {
         headers: { 'Content-Type': 'application/json' },
         body: payload,
       });
-      songloft.log.info(`[ConversationMonitor] Webhook sent id=${wh.id} url=${wh.url}`);
+      songloft.log.info(`[ConversationMonitor] Webhook sent id=${wh.id}`);
     } catch (e) {
-      songloft.log.warn(`[ConversationMonitor] Webhook failed id=${wh.id} url=${wh.url}: ${String(e)}`);
+      songloft.log.warn(`[ConversationMonitor] Webhook failed id=${wh.id} (details suppressed to avoid leaking URL tokens)`);
     }
   }
 

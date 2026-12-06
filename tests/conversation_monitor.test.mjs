@@ -39,10 +39,11 @@ async function withMonitor(run) {
   let now = 100000;
   const calls = [];
   const webhooks = [];
+  const logs = [];
   let devices = ['a', 'b'];
   let request = async () => [];
   let getConfig = async () => ({ conversation_poll_interval: 1 });
-  globalThis.songloft = { log: { info() { }, warn() { }, error() { } } };
+  globalThis.songloft = { log: { info(message) { logs.push(String(message)); }, warn(message) { logs.push(String(message)); }, error(message) { logs.push(String(message)); } } };
   globalThis.setTimeout = (fn, delay) => { timers.set(++timerId, { fn, at: now + delay }); return timerId; };
   globalThis.clearTimeout = id => timers.delete(id);
   Date.now = () => now;
@@ -74,7 +75,7 @@ async function withMonitor(run) {
   };
   try {
     await run({
-      monitor, calls, timers, webhooks,
+      monitor, calls, timers, webhooks, logs,
       setRequest: fn => { request = fn; },
       setConfig: fn => { getConfig = fn; },
       setDevices: value => { devices = value; },
@@ -410,5 +411,23 @@ test('starting an enabled monitor with all devices in flight does not reset its 
     slow.resolve([]);
     await flush();
     assert.equal(h.timers.size, 1);
+  });
+});
+
+
+test('sensitive XiaoAI conversation and webhook URL never reach ordinary logs', async () => {
+  await withMonitor(async h => {
+    h.setDevices(['a']);
+    const messages = [
+      { timestamp_ms: 100, response: { answer: [{ question: 'GT-PRIVATE-VOICE-SENTINEL', content: 'GT-PRIVATE-ANSWER-SENTINEL' }] } },
+    ];
+    h.setRequest(async () => messages);
+    await h.monitor.start(); // first batch is only a baseline
+    messages.push({ timestamp_ms: 200, response: { answer: [{ question: 'GT-PRIVATE-SECOND-VOICE', content: 'GT-PRIVATE-SECOND-ANSWER' }] } });
+    await h.advance(3000);
+    const allLogs = h.logs.join('\n');
+    for (const secret of ['GT-PRIVATE-VOICE-SENTINEL', 'GT-PRIVATE-ANSWER-SENTINEL', 'GT-PRIVATE-SECOND-VOICE', 'GT-PRIVATE-SECOND-ANSWER'])
+      assert.equal(allLogs.includes(secret), false, secret + ' leaked to logs');
+    assert.match(allLogs, /New messages count=/);
   });
 });
