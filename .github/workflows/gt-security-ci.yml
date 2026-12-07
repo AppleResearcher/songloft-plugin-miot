@@ -1,0 +1,47 @@
+# GT-only non-publishing supply-chain gate. Publishing remains BLOCKED.
+name: GT Security CI - MIoT (no publishing)
+on:
+  push:
+    branches: [gt/security-hardening]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  isolated-arm64:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    steps:
+      - name: Checkout exact GT source without retained credentials
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2, immutable commit
+        with:
+          persist-credentials: false
+      - name: Use pinned Node.js
+        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0, immutable commit
+        with:
+          node-version: '26.13.0'
+      - name: Fresh deterministic plugin dependency install
+        run: npm ci --ignore-scripts --no-fund --no-audit
+      - name: Reject moderate+ plugin dependencies
+        run: npm audit --audit-level=moderate
+      - name: Fresh locked frontend dependency install (separate, explicit step)
+        run: npm ci --prefix frontend --ignore-scripts --no-fund --no-audit
+      - name: Reject moderate+ frontend dependencies
+        run: npm audit --prefix frontend --audit-level=moderate
+      - name: Test frontend and compiler security negatives
+        run: npm run test:security
+      - name: Frontend complete regression
+        run: npm test --prefix frontend
+      - name: Attest compiler digest and explicitly repair execute mode
+        run: npm run prepare:jsc
+      - name: Confirm attestation without modification
+        run: npm run verify:jsc
+      - name: Build pinned QuickJS and frontend bundles without implicit installation
+        run: node scripts/secure-build.mjs
+      - name: Verify final output presence without uploading or publishing
+        run: |
+          test -s dist/miot.jsplugin.zip
+          sha256sum dist/miot.jsplugin.zip
+          unzip -Z1 dist/miot.jsplugin.zip | grep -qx 'main.jsc'
+          if unzip -Z1 dist/miot.jsplugin.zip | grep -qx 'main.js'; then exit 1; fi

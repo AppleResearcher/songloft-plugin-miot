@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 # 排队并逐一补发未处理的业务提交，避免连续推送或批量推送丢包。
 concurrency:
@@ -20,6 +20,8 @@ concurrency:
 
 jobs:
   release:
+    # GT fork: always skip any upstream publishing until explicit authorization.
+    if: false
     runs-on: ubuntu-latest
     timeout-minutes: 360
     steps:
