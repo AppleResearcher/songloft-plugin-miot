@@ -73,7 +73,7 @@ export class AuthService {
     if (result.state === LoginState.NEED_CAPTCHA) {
       session.state = 'need_captcha';
       session.captchaUrl = result.captchaImage || '';
-      console.log(`[miot-auth] service.login → need_captcha b64Len=${(result.captchaImage || '').length} err=${result.error || '-'}`);
+      console.log('[miot-auth] service.login: captcha required, details withheld');
       return {
         state: 'need_captcha',
         message: result.error ? `需要图形验证码（${result.error}）` : '需要图形验证码',
@@ -84,7 +84,7 @@ export class AuthService {
     if (result.state === LoginState.NEED_VERIFY) {
       session.state = 'need_verify';
       session.notificationUrl = result.verifyUrl || '';
-      console.log(`[miot-auth] service.login → need_verify url=${result.verifyUrl || '-'}`);
+      console.log('[miot-auth] service.login: second factor required, verification URL withheld');
       return {
         state: 'need_verify',
         message: '需要短信/邮箱验证码',
@@ -119,7 +119,7 @@ export class AuthService {
       // 启动 Token 刷新定时器
       this.startTokenRefresh(accountId);
 
-      console.log(`[miot-auth] service.login → success userId=${result.tokenInfo.user_id}`);
+      console.log('[miot-auth] service.login: success, user ID withheld');
       return { state: 'success', message: '登录成功' };
     }
 
@@ -127,7 +127,7 @@ export class AuthService {
     session.state = 'failed';
     session.errorMessage = result.error || '未知错误';
     this.sessionManager.deleteSession(accountId);
-    console.log(`[miot-auth] service.login → failed err=${result.error || '未知错误'}`);
+    console.log('[miot-auth] service.login: failed, response details withheld');
     return { state: 'failed', message: result.error || '登录失败' };
   }
 
@@ -140,11 +140,11 @@ export class AuthService {
   async submitCaptcha(accountId: string, captchaCode: string): Promise<LoginResult> {
     const session = this.sessionManager.getSession(accountId);
     if (!session || !session.auth) {
-      console.log(`[miot-auth] submitCaptcha: session expired, account=${accountId}`);
+      console.log(`[miot-auth] submitCaptcha: session expired, account=[redacted]`);
       return { state: 'failed', message: '会话已过期，请重新登录' };
     }
 
-    console.log(`[miot-auth] submitCaptcha: account=${accountId} codeLen=${captchaCode.length}`);
+    console.log(`[miot-auth] submitCaptcha: account=[redacted] codeLen=${captchaCode.length}`);
     const result = await session.auth.loginWithCaptcha(captchaCode, MINA_SID);
     return this.handleAuthResult(accountId, session, result);
   }
@@ -287,7 +287,7 @@ export class AuthService {
         // 启动 Token 刷新定时器
         this.startTokenRefresh(effectiveAccountId);
       } catch (e: any) {
-        console.log(`[auth] pollQRCode: post-processing error (non-critical): ${e.message || e}`);
+        console.log('[auth] pollQRCode: post-processing error, details withheld');
       }
     }
 
@@ -351,11 +351,11 @@ export class AuthService {
     // 60s 最小间隔保护
     const lastTime = this.lastReloginTime.get(accountId);
     if (lastTime && Date.now() - lastTime < RELOGIN_MIN_INTERVAL_MS) {
-      console.log(`[auth] relogin skipped: too soon since last attempt, account=${accountId}`);
+      console.log(`[auth] relogin skipped: too soon since last attempt, account=[redacted]`);
       return { state: 'success', message: '重登录跳过（距上次不足60s）' };
     }
 
-    console.log(`[auth] relogin starting, account=${accountId}`);
+    console.log(`[auth] relogin starting, account=[redacted]`);
     this.lastReloginTime.set(accountId, Date.now());
 
     const accountConfig = await this.configManager.getAccount(accountId);
@@ -366,7 +366,7 @@ export class AuthService {
     // 优先尝试 passToken 刷新
     if (accountConfig.pass_token) {
       if (await this.refreshServiceTokenByPassToken(accountId, accountConfig.pass_token, accountConfig.user_id)) {
-        console.log(`[auth] relogin with passToken succeeded, account=${accountId}`);
+        console.log(`[auth] relogin with passToken succeeded, account=[redacted]`);
         return { state: 'success', message: 'passToken 刷新成功' };
       }
     }
@@ -375,23 +375,23 @@ export class AuthService {
     const micoService = accountConfig.services[MINA_SID];
     if (micoService && micoService.service_token && accountConfig.user_id) {
       if (await this.autoLoginWithToken(accountId, accountConfig.user_id, micoService.service_token, micoService.ssecurity, micoService.expires_at)) {
-        console.log(`[auth] relogin with token succeeded, account=${accountId}`);
+        console.log(`[auth] relogin with token succeeded, account=[redacted]`);
         this.lastReloginTime.set(accountId, Date.now());
         return { state: 'success', message: 'Token 重登录成功' };
       }
-      console.log(`[auth] relogin with token failed, trying password, account=${accountId}`);
+      console.log(`[auth] relogin with token failed, trying password, account=[redacted]`);
     }
 
     // 尝试密码重新登录
     if (accountConfig.password) {
       const loginResult = await this.autoLoginWithPassword(accountId, accountConfig.account, accountConfig.password);
       if (loginResult) {
-        console.log(`[auth] relogin with password succeeded, account=${accountId}`);
+        console.log(`[auth] relogin with password succeeded, account=[redacted]`);
         return { state: 'success', message: '密码重登录成功' };
       }
     }
 
-    console.log(`[auth] relogin failed: all methods exhausted, account=${accountId}`);
+    console.log(`[auth] relogin failed: all methods exhausted, account=[redacted]`);
     return { state: 'failed', message: '重登录失败：所有方式均已尝试' };
   }
 
@@ -406,12 +406,12 @@ export class AuthService {
 
     const timerId = setInterval(() => {
       this.refreshToken(accountId).catch(e => {
-        console.log(`[auth] refreshToken error: account=${accountId} error=${e?.message || e}`);
+        console.log('[auth] refreshToken error, details withheld');
       });
     }, TOKEN_REFRESH_INTERVAL_MS);
 
     this.refreshTimers.set(accountId, timerId);
-    console.log(`[auth] started token refresh timer for account=${accountId}`);
+    console.log(`[auth] started token refresh timer for account=[redacted]`);
   }
 
   /**
@@ -422,7 +422,7 @@ export class AuthService {
     if (timerId !== undefined) {
       clearInterval(timerId);
       this.refreshTimers.delete(accountId);
-      console.log(`[auth] stopped token refresh timer for account=${accountId}`);
+      console.log(`[auth] stopped token refresh timer for account=[redacted]`);
     }
   }
 
@@ -445,7 +445,7 @@ export class AuthService {
       try {
         await this.autoLoginAccount(account.id);
       } catch (e: any) {
-        console.log(`[auth] autoLoginAll: failed for account=${account.id}: ${e.message || e}`);
+        console.log('[auth] autoLoginAll: account failed, details withheld');
       }
     }
   }
@@ -482,7 +482,7 @@ export class AuthService {
   private async refreshToken(accountId: string): Promise<boolean> {
     const accountConfig = await this.configManager.getAccount(accountId);
     if (!accountConfig) {
-      console.log(`[auth] refreshToken: account config not found, account=${accountId}`);
+      console.log(`[auth] refreshToken: account config not found, account=[redacted]`);
       return false;
     }
 
@@ -498,26 +498,26 @@ export class AuthService {
       }
 
       if (remainingMs <= 0) {
-        console.log(`[auth] refreshToken: token already expired, account=${accountId}`);
+        console.log(`[auth] refreshToken: token already expired, account=[redacted]`);
       } else {
         const remainingHours = (remainingMs / 3600000).toFixed(1);
-        console.log(`[auth] refreshToken: token expiring soon (${remainingHours}h remaining), account=${accountId}`);
+        console.log(`[auth] refreshToken: token expiring soon (${remainingHours}h remaining), account=[redacted]`);
       }
     }
 
     // 优先使用 passToken 刷新
     if (accountConfig.pass_token && accountConfig.user_id) {
       if (await this.refreshServiceTokenByPassToken(accountId, accountConfig.pass_token, accountConfig.user_id)) {
-        console.log(`[auth] refreshToken: passToken refresh succeeded, account=${accountId}`);
+        console.log(`[auth] refreshToken: passToken refresh succeeded, account=[redacted]`);
         return true;
       }
-      console.log(`[auth] refreshToken: passToken refresh failed, account=${accountId}`);
+      console.log(`[auth] refreshToken: passToken refresh failed, account=[redacted]`);
     }
 
     // 尝试已有 serviceToken 刷新
     if (micoService && micoService.service_token && accountConfig.user_id) {
       if (await this.autoLoginWithToken(accountId, accountConfig.user_id, micoService.service_token, micoService.ssecurity, micoService.expires_at)) {
-        console.log(`[auth] refreshToken: token login succeeded, account=${accountId}`);
+        console.log(`[auth] refreshToken: token login succeeded, account=[redacted]`);
         return true;
       }
     }
@@ -525,12 +525,12 @@ export class AuthService {
     // 尝试密码重登
     if (accountConfig.password && accountConfig.account) {
       if (await this.autoLoginWithPassword(accountId, accountConfig.account, accountConfig.password)) {
-        console.log(`[auth] refreshToken: password login succeeded, account=${accountId}`);
+        console.log(`[auth] refreshToken: password login succeeded, account=[redacted]`);
         return true;
       }
     }
 
-    console.log(`[auth] refreshToken: all methods failed, account=${accountId}`);
+    console.log(`[auth] refreshToken: all methods failed, account=[redacted]`);
     return false;
   }
 
@@ -543,11 +543,11 @@ export class AuthService {
     // 60s 最小间隔保护
     const lastTime = this.lastReloginTime.get(accountId);
     if (lastTime && Date.now() - lastTime < RELOGIN_MIN_INTERVAL_MS) {
-      console.log(`[auth] handleTokenExpired: skipped (too soon), account=${accountId}`);
+      console.log(`[auth] handleTokenExpired: skipped (too soon), account=[redacted]`);
       return false;
     }
 
-    console.log(`[auth] handleTokenExpired: refreshing token, account=${accountId}`);
+    console.log(`[auth] handleTokenExpired: refreshing token, account=[redacted]`);
     this.lastReloginTime.set(accountId, Date.now());
 
     const success = await this.refreshToken(accountId);
@@ -555,12 +555,12 @@ export class AuthService {
       // 刷新成功，更新当前客户端的 tokenInfo
       const newClient = this.accountManager.getMinaClient(accountId) as MinaHTTPClient | null;
       if (newClient) {
-        console.log(`[auth] handleTokenExpired: refresh succeeded, account=${accountId}`);
+        console.log(`[auth] handleTokenExpired: refresh succeeded, account=[redacted]`);
         return true;
       }
     }
 
-    console.log(`[auth] handleTokenExpired: refresh failed, account=${accountId}`);
+    console.log(`[auth] handleTokenExpired: refresh failed, account=[redacted]`);
     return false;
   }
 
@@ -570,17 +570,17 @@ export class AuthService {
   private async refreshServiceTokenByPassToken(accountId: string, passToken: string, userId: string): Promise<boolean> {
     if (!passToken || !userId) return false;
 
-    console.log(`[auth] refreshing serviceToken via passToken, account=${accountId}`);
+    console.log(`[auth] refreshing serviceToken via passToken, account=[redacted]`);
 
     const auth = new MinaAuth();
     const result = await auth.refreshByPassToken(passToken, userId, MINA_SID);
 
     if (result.state !== LoginState.SUCCESS || !result.tokenInfo) {
-      console.log(`[auth] passToken refresh failed, account=${accountId}`);
+      console.log(`[auth] passToken refresh failed, account=[redacted]`);
       return false;
     }
 
-    console.log(`[auth] passToken refresh succeeded, account=${accountId}`);
+    console.log(`[auth] passToken refresh succeeded, account=[redacted]`);
 
     // 验证新 token 是否有效
     const client = MinaHTTPClient.fromManualToken(
@@ -590,7 +590,7 @@ export class AuthService {
     );
 
     if (!(await client.validateToken())) {
-      console.log(`[auth] refreshed token validation failed, account=${accountId}`);
+      console.log(`[auth] refreshed token validation failed, account=[redacted]`);
       return false;
     }
 
@@ -655,9 +655,9 @@ export class AuthService {
     if (result.state !== LoginState.SUCCESS || !result.tokenInfo) {
       // 需要验证码/短信验证的情况下，自动登录无法完成
       if (result.state === LoginState.NEED_CAPTCHA) {
-        console.log(`[auth] autoLoginWithPassword: requires captcha, account=${accountId}`);
+        console.log(`[auth] autoLoginWithPassword: requires captcha, account=[redacted]`);
       } else if (result.state === LoginState.NEED_VERIFY) {
-        console.log(`[auth] autoLoginWithPassword: requires verification, account=${accountId}`);
+        console.log(`[auth] autoLoginWithPassword: requires verification, account=[redacted]`);
       }
       return false;
     }
@@ -676,7 +676,7 @@ export class AuthService {
   private async autoLoginAccount(accountId: string): Promise<void> {
     const accountConfig = await this.configManager.getAccount(accountId);
     if (!accountConfig) {
-      console.log(`[auth] autoLoginAccount: account config not found, account=${accountId}`);
+      console.log(`[auth] autoLoginAccount: account config not found, account=[redacted]`);
       return;
     }
 
@@ -689,17 +689,17 @@ export class AuthService {
 
         if (remainingMs < thresholdMs) {
           if (remainingMs <= 0) {
-            console.log(`[auth] autoLoginAccount: serviceToken expired, refreshing via passToken, account=${accountId}`);
+            console.log(`[auth] autoLoginAccount: serviceToken expired, refreshing via passToken, account=[redacted]`);
           } else {
-            console.log(`[auth] autoLoginAccount: serviceToken expiring soon, proactively refreshing, account=${accountId}`);
+            console.log(`[auth] autoLoginAccount: serviceToken expiring soon, proactively refreshing, account=[redacted]`);
           }
 
           if (await this.refreshServiceTokenByPassToken(accountId, accountConfig.pass_token, accountConfig.user_id)) {
-            console.log(`[auth] autoLoginAccount: passToken refresh succeeded, account=${accountId}`);
+            console.log(`[auth] autoLoginAccount: passToken refresh succeeded, account=[redacted]`);
             this.startTokenRefresh(accountId);
             return;
           }
-          console.log(`[auth] autoLoginAccount: passToken refresh failed, falling back, account=${accountId}`);
+          console.log(`[auth] autoLoginAccount: passToken refresh failed, falling back, account=[redacted]`);
         }
       }
     }
@@ -708,23 +708,23 @@ export class AuthService {
     const micoService = accountConfig.services[MINA_SID];
     if (micoService && micoService.service_token && accountConfig.user_id) {
       if (await this.autoLoginWithToken(accountId, accountConfig.user_id, micoService.service_token, micoService.ssecurity, micoService.expires_at)) {
-        console.log(`[auth] autoLoginAccount: token login succeeded, account=${accountId}`);
+        console.log(`[auth] autoLoginAccount: token login succeeded, account=[redacted]`);
         this.startTokenRefresh(accountId);
         return;
       }
-      console.log(`[auth] autoLoginAccount: token login failed, trying password, account=${accountId}`);
+      console.log(`[auth] autoLoginAccount: token login failed, trying password, account=[redacted]`);
     }
 
     // 尝试密码登录
     if (accountConfig.password && accountConfig.account) {
       if (await this.autoLoginWithPassword(accountId, accountConfig.account, accountConfig.password)) {
-        console.log(`[auth] autoLoginAccount: password login succeeded, account=${accountId}`);
+        console.log(`[auth] autoLoginAccount: password login succeeded, account=[redacted]`);
         this.startTokenRefresh(accountId);
         return;
       }
     }
 
-    console.log(`[auth] autoLoginAccount: no valid login method, account=${accountId}`);
+    console.log(`[auth] autoLoginAccount: no valid login method, account=[redacted]`);
   }
 
   /**
@@ -766,7 +766,7 @@ export class AuthService {
 
     if (result.state === LoginState.NEED_CAPTCHA) {
       session.state = 'need_captcha';
-      console.log(`[miot-auth] handleAuthResult → need_captcha b64Len=${(result.captchaImage || '').length} err=${result.error || '-'}`);
+      console.log('[miot-auth] handleAuthResult: captcha required, details withheld');
       return {
         state: 'need_captcha',
         message: result.error ? `需要图形验证码（${result.error}）` : '需要图形验证码',
@@ -824,7 +824,7 @@ export class AuthService {
     try {
       await this.configManager.updateAccount(accountId, updates);
     } catch (e: any) {
-      console.log(`[auth] saveTokenInfo: failed, account=${accountId}: ${e.message || e}`);
+      console.log('[auth] saveTokenInfo: failed, details withheld');
     }
   }
 

@@ -303,10 +303,10 @@ export class MinaAuth {
     try {
       result = JSON.parse(jsonStr);
     } catch {
-      return { state: LoginState.FAILED, error: `parse response failed: ${jsonStr.slice(0, 200)}` };
+      return { state: LoginState.FAILED, error: 'parse response failed (body withheld)' };
     }
 
-    console.log(`[miot-auth] step2 response keys=${Object.keys(result).join(',')} code=${result['code']} desc=${result['description']} hasLocation=${!!result['location']} hasCaptchaUrl=${!!result['captchaUrl']} hasNotification=${!!result['notificationUrl']}`);
+    console.log('[miot-auth] step2 response received, details withheld');
 
     // 检查是否需要二次验证（短信/邮箱）
     if (result['notificationUrl']) {
@@ -336,7 +336,7 @@ export class MinaAuth {
       if (!captchaUrl.startsWith('http')) {
         captchaUrl = ACCOUNT_BASE_URL + captchaUrl;
       }
-      console.log(`[miot-auth] need captcha, fetching image url=${captchaUrl}`);
+      console.log('[miot-auth] captcha requested, URL withheld');
       try {
         const captchaResult = await this.getCaptchaImage(captchaUrl);
         console.log(`[miot-auth] captcha fetched b64Len=${(captchaResult.imageBase64 || '').length} ick=${captchaResult.ick ? 'yes' : 'no'}`);
@@ -347,11 +347,11 @@ export class MinaAuth {
       } catch (e: any) {
         // getCaptchaImage 失败不能让整个登录抛异常（否则前端既看不到验证码面板
         // 又收到一条错误），降级为 need_captcha + 空图片：前端会提示"见插件日志"。
-        console.warn(`[miot-auth] getCaptchaImage failed: ${e.message || e}`);
+        console.warn('[miot-auth] captcha fetch failed, details withheld');
         return {
           state: LoginState.NEED_CAPTCHA,
           captchaImage: '',
-          error: `获取验证码图片失败: ${e.message || e}`,
+          error: '获取验证码图片失败，请重新尝试',
         };
       }
     }
@@ -481,7 +481,7 @@ export class MinaAuth {
     try {
       loginData = JSON.parse(jsonStr);
     } catch {
-      return { state: LoginState.FAILED, error: `parse serviceLogin response failed: ${jsonStr.slice(0, 200)}` };
+      return { state: LoginState.FAILED, error: 'parse serviceLogin response failed (body withheld)' };
     }
 
     // 检查返回码
@@ -663,13 +663,12 @@ function appendQueryParams(url: string, params: Record<string, string>): string 
 }
 
 function sanitizeSTSUrlForLog(url: string): string {
-  const queryIdx = url.indexOf('?');
-  const base = queryIdx >= 0 ? url.slice(0, queryIdx) : url;
-  const query = queryIdx >= 0 ? url.slice(queryIdx + 1) : '';
-  const keys = query
-    ? query.split('&').map(part => safeDecodeURIComponent(part.split('=')[0] || '')).filter(Boolean)
-    : [];
-  return keys.length > 0 ? `${base}?keys=${keys.join(',')}` : base;
+  // STS URL paths, queries and fragments may carry verification tickets.
+  try {
+    return new URL(url).origin;
+  } catch {
+    return '[invalid-sts-url]';
+  }
 }
 
 function safeDecodeURIComponent(value: string): string {

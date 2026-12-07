@@ -17,6 +17,19 @@ jobs:
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2, immutable commit
         with:
           persist-credentials: false
+      - name: Checkout pinned public Plugin SDK for contract tests
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          repository: songloft-org/plugin-toolchain
+          ref: cc9b4b2a321688b60b4b75860486ddbe8decdc12
+          path: toolchain
+          persist-credentials: false
+      - name: Validate SDK and resolve existing test-fixture import path
+        run: |
+          test -f toolchain/packages/plugin-sdk/src/index.ts
+          test ! -e "$GITHUB_WORKSPACE/../../toolchain"
+          ln -s "$GITHUB_WORKSPACE/toolchain" "$GITHUB_WORKSPACE/../../toolchain"
+          test -f "$GITHUB_WORKSPACE/../../toolchain/packages/plugin-sdk/src/index.ts"
       - name: Use pinned Node.js
         uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0, immutable commit
         with:
@@ -33,6 +46,8 @@ jobs:
         run: npm run test:security
       - name: Frontend complete regression
         run: npm test --prefix frontend
+      - name: Backend complete regression, bounded to two workers
+        run: node --experimental-strip-types --test --test-concurrency=2 tests/*.test.mjs
       - name: Attest compiler digest and explicitly repair execute mode
         run: npm run prepare:jsc
       - name: Confirm attestation without modification
