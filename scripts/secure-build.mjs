@@ -8,6 +8,8 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildPlugin } from '@songloft/plugin-builder';
 import { getJscBinaryPath } from '@songloft/jsc';
+import { checkTrustedJsc } from './gt-jsc-preflight.mjs';
+import { requirePreparedFrontend } from './gt-frontend-preflight.mjs';
 import JSZip from 'jszip';
 
 const sha256 = data => createHash('sha256').update(data).digest('hex');
@@ -56,6 +58,8 @@ export async function verifySecurePackage(zipPath, expectedBuildDir) {
 
 export async function secureBuild() {
   // Preflight before the upstream builder writes files; never auto-chmod vendor tools.
+  await checkTrustedJsc(); // Hash-attest compiler before invoking upstream builder.
+  await requirePreparedFrontend(); // Deny implicit frontend npm install during the build.
   const jscPath = await assertJscExecutable(getJscBinaryPath());
   const isolated = await mkdtemp(join(tmpdir(), 'gt-miot-verified-'));
   let stagedDir;

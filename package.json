@@ -13,7 +13,10 @@
     "fetch:holidays": "node scripts/fetch-holidays.mjs",
     "build:pinyin": "node scripts/build-pinyin-data.mjs",
     "build:chinese": "node scripts/build-chinese-data.mjs",
-    "sync:tts": "node scripts/sync-tts-commands.mjs"
+    "sync:tts": "node scripts/sync-tts-commands.mjs",
+    "prepare:jsc": "node scripts/gt-jsc-preflight.mjs --repair",
+    "verify:jsc": "node scripts/gt-jsc-preflight.mjs",
+    "test:security": "node --test test/*.test.mjs"
   },
   "devDependencies": {
     "@songloft/plugin-builder": "2.22.0",
@@ -26,5 +29,9 @@
   },
   "dependencies": {
     "pako": "^1.0.11"
+  },
+  "overrides": {
+    "glob": "14.0.6",
+    "minimatch": "11.0.10"
   }
 }
